@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BEHAVIOR // ALPHA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: { mono: ['"JetBrains Mono"', 'ui-monospace', 'Consolas', 'monospace'] },
+        colors: {
+          obsidian: '#09090b', panel: '#0f0f12', edge: '#27272a',
+          amber: '#fbbf24', cyber: '#22d3ee', up: '#34d399', down: '#f87171', violet: '#a78bfa'
+        }
+      }
+    }
+  };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  html, body { background: #09090b; }
+  body { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(900px 400px at 85% -10%, rgba(34, 211, 238, .07), transparent 60%),
+      radial-gradient(700px 400px at 0% 0%, rgba(251, 191, 36, .06), transparent 60%);
+  }
+  .panel { background: #0f0f12; border: 1px solid #27272a; border-radius: 6px; }
+  .label { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #71717a; }
+  .tab { padding: 8px 14px; font-size: 11px; letter-spacing: .14em; color: #a1a1aa; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab:hover { color: #fafafa; }
+  .tab.active { color: #fbbf24; border-color: #fbbf24; }
+  .btn { border: 1px solid #3f3f46; border-radius: 4px; padding: 6px 10px; font-size: 11px; letter-spacing: .08em; color: #d4d4d8; background: #18181b; transition: all .12s; }
+  .btn:hover:not(:disabled) { border-color: #fbbf24; color: #fbbf24; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: #fbbf24; color: #09090b; border-color: #fbbf24; font-weight: 700; }
+  .btn-primary:hover:not(:disabled) { background: #fcd34d; color: #09090b; }
+  .btn-danger:hover:not(:disabled) { border-color: #f87171; color: #f87171; }
+  .field { width: 100%; background: #09090b; border: 1px solid #27272a; border-radius: 4px; padding: 8px 10px; font-size: 12px; color: #e4e4e7; }
+  .field:focus { outline: none; border-color: #22d3ee; box-shadow: 0 0 0 1px rgba(34, 211, 238, .35); }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 2px; background: #27272a; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 2px; background: var(--c, #fbbf24); cursor: pointer; box-shadow: 0 0 10px var(--c, #fbbf24); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 2px; background: var(--c, #fbbf24); cursor: pointer; }
+  .tape-row { display: grid; grid-template-columns: 38px 62px 1fr auto; gap: 8px; font-size: 11px; line-height: 18px; white-space: nowrap; }
+  .scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scroll::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+  .pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .chip { border: 1px solid #3f3f46; border-radius: 999px; padding: 4px 12px; font-size: 11px; color: #a1a1aa; }
+  .chip.on { color: #09090b; font-weight: 700; }
+  .hidden-view { display: none !important; }
+</style>
+</head>
+<body class="text-zinc-200 min-h-screen">
+<div class="relative z-10 max-w-[1500px] mx-auto px-4 pb-10">
+
+  <!-- ============================== HEADER ============================== -->
+  <header class="flex flex-wrap items-center justify-between gap-3 py-4">
+    <div class="flex items-baseline gap-3">
+      <h1 class="text-lg font-bold tracking-widest text-zinc-50">BEHAVIOR <span class="text-amber">//</span> ALPHA</h1>
+      <span class="label hidden sm:inline">Crowd psychology terminal</span>
+    </div>
+    <div class="flex items-center gap-3 text-[11px]">
+      <span id="apiStatus" class="chip">CLAUDE: CHECKING</span>
+      <span id="clock" class="text-zinc-500 tabular-nums"></span>
+    </div>
+  </header>
+
+  <nav class="flex gap-1 border-b border-edge mb-4 overflow-x-auto scroll">
+    <button class="tab active" data-view="sim">01 MARKET SIMULATOR</button>
+    <button class="tab" data-view="audit">02 DECISION AUDIT</button>
+    <button class="tab" data-view="cases">03 CASE FILES</button>
+    <button class="tab" data-view="academy">04 ACADEMY <span class="text-amber">&#9733;</span></button>
+  </nav>
+
+  <!-- ============================ SIMULATOR ============================ -->
+  <section id="view-sim" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- controls -->
+    <aside class="lg:col-span-3 space-y-4">
+      <div class="panel p-4">
+        <div class="label mb-3">Crowd sentiment</div>
+        <div id="sliders" class="space-y-4"></div>
+      </div>
+
+      <div class="panel p-4 space-y-3">
+        <div class="label">Presets</div>
+        <select id="presetSelect" class="field"></select>
+        <div class="flex gap-2">
+          <input id="presetName" class="field" maxlength="40" placeholder="Name this mix" />
+          <button id="presetSave" class="btn shrink-0">SAVE</button>
+        </div>
+        <div id="customPresets" class="flex flex-wrap gap-2"></div>
+        <div id="presetMsg" class="text-[11px] text-zinc-500 min-h-[16px]"></div>
+      </div>
+
+      <div class="panel p-4 space-y-3">
+        <div class="label">Replay</div>
+        <div class="flex flex-wrap gap-2">
+          <button id="simToggle" class="btn btn-primary">PAUSE</button>
+          <button id="simReset" class="btn">RESET</button>
+          <button class="btn speed" data-speed="1">1x</button>
+          <button class="btn speed" data-speed="2">2x</button>
+          <button class="btn speed" data-speed="4">4x</button>
+        </div>
+        <div class="label pt-1">Inject news</div>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn shock" data-shock="0.06" data-name="Euphoric headline">+ HYPE</button>
+          <button class="btn shock btn-danger" data-shock="-0.05" data-name="Bad news">- BAD NEWS</button>
+          <button class="btn shock btn-danger" data-shock="-0.13" data-name="Large seller hits the book">FLASH CRASH</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- charts -->
+    <div class="lg:col-span-6 space-y-4 min-w-0">
+      <div class="panel p-4">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-2">
+          <div>
+            <div class="label">SIM/USD &middot; simulated asset</div>
+            <div class="flex items-baseline gap-3">
+              <span id="px" class="text-3xl font-bold text-zinc-50 tabular-nums">100.00</span>
+              <span id="pxChg" class="text-sm tabular-nums text-up">+0.00%</span>
+            </div>
+          </div>
+          <div id="regime" class="px-3 py-1 rounded text-xs font-bold tracking-widest border">CALM</div>
+        </div>
+        <div class="h-[300px]"><canvas id="priceChart"></canvas></div>
+        <div class="flex gap-4 text-[11px] text-zinc-500 mt-2">
+          <span><span class="inline-block w-3 h-[2px] bg-amber align-middle mr-1"></span>Market price</span>
+          <span><span class="inline-block w-3 h-[2px] bg-cyber align-middle mr-1"></span>Fundamental value</span>
+        </div>
+      </div>
+      <div class="panel p-4">
+        <div class="flex justify-between mb-2">
+          <div class="label">Order flow &middot; buy vs sell volume</div>
+          <div id="flowNet" class="text-[11px] tabular-nums text-zinc-400"></div>
+        </div>
+        <div class="h-[130px]"><canvas id="flowChart"></canvas></div>
+      </div>
+      <div id="simExplain" class="panel p-4 text-xs leading-relaxed text-zinc-400"></div>
+    </div>
+
+    <!-- telemetry -->
+    <aside class="lg:col-span-3 space-y-4 min-w-0">
+      <div class="panel p-4 space-y-3">
+        <div class="flex justify-between"><span class="label">Fear / greed</span><span id="fgVal" class="text-xs tabular-nums">50</span></div>
+        <div class="h-2 rounded bg-gradient-to-r from-down via-zinc-600 to-up relative">
+          <div id="fgDot" class="absolute -top-1 w-1 h-4 bg-zinc-50 rounded" style="left:50%"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-1 text-xs">
+          <div><div class="label">Premium to value</div><div id="mPrem" class="text-base tabular-nums">0%</div></div>
+          <div><div class="label">Drawdown</div><div id="mDD" class="text-base tabular-nums">0%</div></div>
+          <div><div class="label">Volatility</div><div id="mVol" class="text-base tabular-nums">0%</div></div>
+          <div><div class="label">Crashes</div><div id="mCrash" class="text-base tabular-nums">0</div></div>
+        </div>
+      </div>
+      <div class="panel p-4">
+        <div class="label mb-2">Order tape</div>
+        <div id="tape" class="h-[200px] overflow-hidden"></div>
+      </div>
+      <div class="panel p-4">
+        <div class="label mb-2">Regime log</div>
+        <div id="eventLog" class="h-[150px] overflow-y-auto scroll text-[11px] space-y-1"></div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============================== AUDIT ============================== -->
+  <section id="view-audit" class="hidden-view grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="lg:col-span-4 space-y-4">
+      <form id="auditForm" class="panel p-4 space-y-3">
+        <div class="label">Describe the decision you are weighing</div>
+        <input id="aTitle" class="field" maxlength="120" placeholder="Short title (optional)" />
+        <textarea id="aDecision" class="field h-48 resize-y" maxlength="6000" required
+          placeholder="What are you thinking of doing, why now, what has happened so far, and what you expect. The more honest the detail, the sharper the audit."></textarea>
+        <div class="flex justify-between text-[11px] text-zinc-500">
+          <button type="button" id="aExample" class="underline hover:text-amber">Load an example</button>
+          <span id="aCount">0 / 6000</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="aStake" class="field" maxlength="120" placeholder="At stake (e.g. 30% of savings)" />
+          <input id="aHorizon" class="field" maxlength="120" placeholder="Time horizon" />
+        </div>
+        <div>
+          <div class="flex justify-between"><span class="label">How sure are you?</span><span id="aConfVal" class="text-xs tabular-nums">70%</span></div>
+          <input id="aConf" type="range" min="0" max="100" value="70" style="--c:#22d3ee" class="mt-2" />
+        </div>
+        <button id="aSubmit" class="btn btn-primary w-full py-2">RUN 3-AGENT AUDIT</button>
+        <p class="text-[10px] leading-relaxed text-zinc-600">This audits your reasoning process for bias. It is an educational tool, not financial advice, and it does not predict outcomes.</p>
+      </form>
+
+      <div class="panel p-4">
+        <div class="label mb-2">Saved audits</div>
+        <div id="auditHistory" class="space-y-2 max-h-[360px] overflow-y-auto scroll"></div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-8 space-y-4 min-w-0">
+      <div id="pipeline" class="panel p-4 grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+      <div id="auditError" class="hidden panel p-4 border-down text-sm text-down"></div>
+      <div id="auditResult" class="space-y-4">
+        <div class="panel p-8 text-center text-sm text-zinc-500">
+          Describe a decision on the left. Three Claude agents will read it: one through Prospect Theory, one hunting for cognitive traps, and one weighing both into a Rationality vs Emotion score.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== CASES ============================== -->
+  <section id="view-cases" class="hidden-view space-y-4">
+    <div class="panel p-4">
+      <div class="label mb-3">Five manias, one pattern &middot; toggle to compare</div>
+      <div id="caseChips" class="flex flex-wrap gap-2"></div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="panel p-4 lg:col-span-5">
+        <div class="label mb-2">Behavioural fingerprint</div>
+        <div class="h-[340px]"><canvas id="radarChart"></canvas></div>
+      </div>
+      <div class="panel p-4 lg:col-span-7 min-w-0">
+        <div class="label mb-2">Trigger intensity &middot; click a row to open the file</div>
+        <div class="overflow-x-auto scroll"><table id="heatmap" class="w-full text-xs border-separate" style="border-spacing:3px"></table></div>
+        <div id="triggerLegend" class="mt-3 text-[11px] text-zinc-500 leading-relaxed"></div>
+      </div>
+    </div>
+    <div class="panel p-4">
+      <div class="label mb-3">Anatomy of a bubble &middot; the same six acts, every time</div>
+      <div class="overflow-x-auto scroll"><div id="phaseGrid" class="min-w-[900px]"></div></div>
+    </div>
+    <div id="caseDetail"></div>
+  </section>
+
+  <!-- ============================= ACADEMY ============================= -->
+  <section id="view-academy" class="hidden-view space-y-4">
+    <div id="acStudent" class="panel p-4"></div>
+    <div id="acMap" class="panel p-4"></div>
+    <div id="acStage"></div>
+    <div class="panel p-4">
+      <div class="label mb-2">Leaderboard &middot; top students by XP</div>
+      <div id="acBoard" class="text-xs"></div>
+    </div>
+  </section>
+
+  <footer class="mt-8 text-[10px] text-zinc-600 leading-relaxed">
+    Simulated prices are generated by a behavioural toy model and are not market data. Educational use only. Not financial advice.
+  </footer>
+</div>
+<script src="/static/app.js"></script>
+<script src="/static/academy.js"></script>
+</body>
+</html>
